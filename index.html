@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FretDeck — Interactive Guitar Chords Flashcards</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        warm: {
+                            50: '#FAF9F6',
+                            100: '#F3F0EA',
+                            200: '#E5DFD5',
+                            800: '#262320',
+                            900: '#1C1917',
+                            950: '#12100E'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom 3D Card Flip Mechanics */
+        .perspective-1000 {
+            perspective: 1200px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Hide scrollbars on horizontal filter pill strip */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Guitar Fretboard String & Finger Interactive States */
+        .guitar-string-hit {
+            cursor: pointer;
+            transition: opacity 0.12s ease;
+        }
+        .guitar-string-hit:hover .string-hover-glow {
+            opacity: 0.25;
+        }
+        @keyframes stringVibrate {
+            0%, 100% { transform: translateX(0px); }
+            20% { transform: translateX(-1.5px); }
+            40% { transform: translateX(1.5px); }
+            60% { transform: translateX(-1px); }
+            80% { transform: translateX(1px); }
+        }
+        .string-vibrating {
+            animation: stringVibrate 0.28s ease-out;
+        }
+
+        /* Explicit High-Contrast Native Select, Optgroup & Option Styling */
+        select.chord-select {
+            background-color: #ffffff;
+            color: #1c1917;
+            color-scheme: light;
+            -webkit-appearance: menulist;
+            appearance: menulist;
+        }
+        select.chord-select optgroup,
+        select.chord-select option {
+            background-color: #ffffff !important;
+            color: #1c1917 !important;
+            font-weight: 500;
+        }
+        select.chord-select optgroup {
+            font-weight: 700;
+            color: #57534e !important;
+        }
+    </style>
+</head>
+<body class="bg-warm-50 text-stone-900 dark:bg-warm-950 dark:text-stone-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-orange-600 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="w-full border-b border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-warm-900/90 backdrop-blur-md sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Brand / Logo -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-600 to-amber-600 flex items-center justify-center text-white shadow-sm">
+                    <!-- Fretboard / Guitar Pick Emblem -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="2"/>
+                        <line x1="4" y1="8" x2="20" y2="8"/>
+                        <line x1="4" y1="13" x2="20" y2="13"/>
+                        <line x1="4" y1="18" x2="20" y2="18"/>
+                        <line x1="8" y1="3" x2="8" y2="21"/>
+                        <line x1="12" y1="3" x2="12" y2="21"/>
+                        <line x1="16" y1="3" x2="16" y2="21"/>
+                        <circle cx="12" cy="10.5" r="1.6" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-none">FretDeck</h1>
+                    <p class="text-[11px] text-stone-500 dark:text-stone-400 font-medium mt-0.5">Interactive Guitar Flashcards</p>
+                </div>
+            </div>
+
+            <!-- Right Controls: Mastery Counter, Auto-Strum, Reset Progress, Theme Toggle -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Mastery Badge -->
+                <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs font-semibold" title="Chords marked as Mastered">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    </svg>
+                    <span id="mastery-count">0</span>
+                    <span class="hidden sm:inline">Mastered</span>
+                </div>
+
+                <!-- Auto-Strum on flip toggle -->
+                <button id="autostrum-toggle" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-warm-800 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-700 transition" title="Automatically strum chord when flipping card">
+                    <span id="autostrum-dot" class="w-2 h-2 rounded-full bg-orange-600"></span>
+                    <span class="hidden sm:inline">Auto-Strum</span>
+                    <svg class="w-3.5 h-3.5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                </button>
+
+                <!-- Reset Progress Button (inline confirmation) -->
+                <button id="reset-progress-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-warm-800 text-xs font-medium text-stone-600 dark:text-stone-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 transition" title="Clear all mastered chord progress">
+                    Reset
+                </button>
+
+                <!-- Theme Toggle -->
+                <button id="theme-toggle" type="button" aria-label="Toggle Dark Mode" class="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-warm-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 transition">
+                    <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-4 sm:py-5 flex flex-col gap-3.5">
+
+        <!-- Filter & Control Bar -->
+        <section aria-label="Chord Filters" class="flex flex-col gap-2.5">
+            <!-- Category Filter Pills -->
+            <div id="category-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Dropdowns & Deck Controls Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-warm-900 p-2.5 rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-sm">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <!-- Musical Key Dropdown (#keySelect) -->
+                    <div class="flex flex-col">
+                        <label for="keySelect" class="sr-only">Musical Key</label>
+                        <select id="keySelect" aria-label="Filter by Musical Key" class="chord-select px-3 py-2 rounded-xl border-2 border-orange-500/40 bg-white text-stone-900 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-600 focus:border-orange-600 cursor-pointer shadow-xs">
+                            <option value="ALL">All Keys (96 Chords)</option>
+                        </select>
+                    </div>
+
+                    <!-- Root Note Dropdown (#rootSelect) -->
+                    <div class="flex flex-col">
+                        <label for="rootSelect" class="sr-only">Root Note</label>
+                        <select id="rootSelect" aria-label="Filter by Root Note" class="chord-select px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-900 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-600 focus:border-orange-600 cursor-pointer shadow-xs">
+                            <option value="ALL">All Roots</option>
+                        </select>
+                    </div>
+
+                    <!-- Study Mastery Status Filter (#studySelect) -->
+                    <div class="flex flex-col">
+                        <label for="studySelect" class="sr-only">Study Status</label>
+                        <select id="studySelect" aria-label="Filter by Mastery Status" class="chord-select px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-900 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-600 focus:border-orange-600 cursor-pointer shadow-xs">
+                            <option value="ALL">All Cards</option>
+                            <option value="PRACTICE">Needs Practice</option>
+                            <option value="MASTERED">Mastered</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Right Side: Card Counter + Shuffle -->
+                <div class="flex items-center gap-2 ml-auto">
+                    <span id="card-counter" class="text-xs sm:text-sm font-semibold text-stone-600 dark:text-stone-300 px-2 tabular-nums">
+                        Card 1 of 96
+                    </span>
+                    <button id="shuffle-btn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 dark:bg-warm-800 hover:bg-orange-600/10 hover:text-orange-700 dark:hover:text-orange-400 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 text-xs sm:text-sm font-semibold transition active:scale-95" title="Shuffle current deck">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 3 21 3 21 8"></polyline>
+                            <line x1="4" y1="20" x2="21" y2="3"></line>
+                            <polyline points="21 16 21 21 16 21"></polyline>
+                            <line x1="15" y1="15" x2="21" y2="21"></line>
+                            <line x1="4" y1="4" x2="9" y2="9"></line>
+                        </svg>
+                        <span>Shuffle</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-orange-600 to-amber-500 transition-all duration-300 rounded-full" style="width: 1.04%"></div>
+        </div>
+
+        <!-- Flashcard Interactive Stage -->
+        <section aria-label="Flashcard Stage" class="flex-1 flex flex-col items-center justify-center min-h-[430px] sm:min-h-[465px] w-full">
+
+            <!-- Empty State (if filtered list is empty) -->
+            <div id="empty-state" class="hidden w-full max-w-xl bg-white dark:bg-warm-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8 text-center shadow-lg">
+                <div class="w-14 h-14 rounded-2xl bg-orange-600/10 text-orange-600 dark:text-orange-400 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                </div>
+                <h2 class="text-lg font-bold mb-1">No chords match this filter combination</h2>
+                <p class="text-sm text-stone-500 dark:text-stone-400 mb-5">Try switching your category, key, or mastery filter back to show all matching guitar chords.</p>
+                <button id="reset-filters-btn" type="button" class="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm transition shadow-sm">
+                    Reset All Filters
+                </button>
+            </div>
+
+            <!-- 3D Flip Card Container -->
+            <div id="card-wrapper" class="w-full max-w-2xl perspective-1000 cursor-pointer select-none">
+                <div id="flashcard-inner" class="relative w-full min-h-[435px] sm:min-h-[465px] transition-transform duration-500 transform-style-3d">
+
+                    <!-- FRONT OF CARD -->
+                    <div class="absolute inset-0 w-full h-full backface-hidden bg-white dark:bg-warm-900 rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xl shadow-stone-900/5 dark:shadow-black/30 p-6 sm:p-8 flex flex-col justify-between">
+
+                        <!-- Card Top Row -->
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span id="front-category-badge" class="px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase bg-orange-600/10 text-orange-700 dark:text-orange-400 border border-orange-600/20">
+                                    Major Triad
+                                </span>
+                                <span id="front-voicing-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 dark:bg-warm-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700">
+                                    Open Position
+                                </span>
+                                <span id="front-degree-badge" class="hidden px-3 py-1 rounded-full text-xs font-semibold tracking-wide bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                                    I • Tonic
+                                </span>
+                            </div>
+
+                            <!-- Mastery Status Indicator on Card -->
+                            <button type="button" class="mastery-toggle-btn flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition z-10" title="Toggle Mastery Status (M)">
+                                <span class="mastery-icon"></span>
+                                <span class="mastery-label">Needs Practice</span>
+                            </button>
+                        </div>
+
+                        <!-- Card Center: Chord Name & Symbol -->
+                        <div class="my-auto text-center py-6">
+                            <div id="front-symbol" class="text-5xl sm:text-7xl font-extrabold tracking-tight text-stone-900 dark:text-white mb-3">
+                                C
+                            </div>
+                            <h2 id="front-name" class="text-xl sm:text-2xl font-medium text-stone-500 dark:text-stone-400">
+                                C Major
+                            </h2>
+                        </div>
+
+                        <!-- Card Bottom Row -->
+                        <div class="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800/80">
+                            <button type="button" class="strum-chord-btn flex items-center gap-2 px-4 py-2 rounded-xl bg-stone-100 dark:bg-warm-800 hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 text-stone-800 dark:text-stone-200 text-xs sm:text-sm font-semibold transition z-10 active:scale-95">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+                                <span>Strum</span>
+                            </button>
+
+                            <span class="text-xs text-stone-400 dark:text-stone-500 font-medium flex items-center gap-1">
+                                <span>Tap card or press Space to reveal</span>
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- BACK OF CARD -->
+                    <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white dark:bg-warm-900 rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xl shadow-stone-900/5 dark:shadow-black/30 p-5 sm:p-7 flex flex-col justify-between">
+
+                        <!-- Back Top Header -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 id="back-title" class="text-lg sm:text-2xl font-bold text-stone-900 dark:text-white">
+                                        C Major
+                                    </h3>
+                                    <span id="back-symbol" class="px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-warm-800 font-mono text-xs sm:text-sm font-semibold text-orange-600 dark:text-orange-400">
+                                        Cmaj
+                                    </span>
+                                    <span id="back-degree-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                                        I • Tonic
+                                    </span>
+                                </div>
+                                <p id="back-subtitle" class="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5">
+                                    Major Triad • Open Position
+                                </p>
+                            </div>
+
+                            <!-- Mastery Toggle Button -->
+                            <button type="button" class="mastery-toggle-btn flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition z-10 shrink-0" title="Toggle Mastery Status (M)">
+                                <span class="mastery-icon"></span>
+                                <span class="mastery-label">Needs Practice</span>
+                            </button>
+                        </div>
+
+                        <!-- Back Middle Split: Left = Interactive SVG Fretboard Diagram | Right = Notes, Formula, Legend -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 my-auto py-2 items-center z-10" onclick="event.stopPropagation()">
+
+                            <!-- Fretboard Diagram Container -->
+                            <div class="sm:col-span-6 flex flex-col items-center justify-center bg-warm-50 dark:bg-warm-800/70 rounded-2xl p-3 border border-stone-200/80 dark:border-stone-700/70 shadow-inner">
+                                <div id="fretboard-container" class="w-full max-w-[235px]">
+                                    <!-- SVG Vertical Chord Diagram rendered via JS -->
+                                </div>
+                                <span class="text-[11px] font-medium text-stone-400 dark:text-stone-500 mt-1">
+                                    Tap any string to pluck
+                                </span>
+                            </div>
+
+                            <!-- Theory & Fingering Info Column -->
+                            <div class="sm:col-span-6 flex flex-col gap-2.5">
+                                <div class="bg-warm-50 dark:bg-warm-800/80 rounded-2xl p-3 border border-stone-200/70 dark:border-stone-700/60">
+                                    <span class="block text-[10px] uppercase tracking-wider font-bold text-stone-400 dark:text-stone-500 mb-0.5">Chord Notes</span>
+                                    <span id="back-notes" class="font-mono text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100 tracking-wide">
+                                        C - E - G
+                                    </span>
+                                </div>
+
+                                <div class="bg-warm-50 dark:bg-warm-800/80 rounded-2xl p-3 border border-stone-200/70 dark:border-stone-700/60">
+                                    <span class="block text-[10px] uppercase tracking-wider font-bold text-stone-400 dark:text-stone-500 mb-0.5">Interval Formula</span>
+                                    <span id="back-formula" class="font-mono text-base sm:text-lg font-bold text-orange-600 dark:text-orange-400 tracking-wide">
+                                        1 - 3 - 5
+                                    </span>
+                                </div>
+
+                                <!-- Fretboard Legend & Tab Readout -->
+                                <div class="bg-warm-50 dark:bg-warm-800/80 rounded-2xl p-3 border border-stone-200/70 dark:border-stone-700/60 flex flex-col gap-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] uppercase tracking-wider font-bold text-stone-400 dark:text-stone-500">Fret Tab</span>
+                                        <span id="back-tab-readout" class="font-mono text-xs font-bold text-stone-700 dark:text-stone-200 tracking-wider">
+                                            X 3 2 0 1 0
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[11px] font-medium text-stone-600 dark:text-stone-400 pt-1 border-t border-stone-200/60 dark:border-stone-700/60">
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block"></span> Root</span>
+                                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Chord Tone</span>
+                                        <span class="font-mono text-[10px] text-stone-500">1–4 Fingers</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Back Bottom Action Bar -->
+                        <div class="flex items-center justify-between pt-2.5 border-t border-stone-100 dark:border-stone-800/80">
+                            <div class="flex items-center gap-2">
+                                <button type="button" class="strum-chord-btn flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm z-10 active:scale-95">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                    </svg>
+                                    <span>Strum Down</span>
+                                </button>
+                                <button type="button" id="arpeggiate-btn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 dark:bg-warm-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-xs sm:text-sm font-medium transition z-10 active:scale-95" title="Pick strings individually (A)">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9 18V5l12-2v13"></path>
+                                        <circle cx="6" cy="18" r="3"></circle>
+                                        <circle cx="18" cy="16" r="3"></circle>
+                                    </svg>
+                                    <span class="hidden sm:inline">Pick / Arpeggiate</span>
+                                    <span class="sm:hidden">Pick</span>
+                                </button>
+                            </div>
+
+                            <span class="text-xs text-stone-400 dark:text-stone-500 font-medium">
+                                Tap card to flip back
+                            </span>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bottom Navigation & Study Controls -->
+        <footer class="w-full max-w-2xl mx-auto pt-1 pb-2">
+            <div class="grid grid-cols-3 gap-3">
+                <!-- Previous Button -->
+                <button id="prev-btn" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-white dark:bg-warm-900 hover:bg-stone-100 dark:hover:bg-warm-800 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-200 font-semibold text-sm shadow-sm transition active:scale-95">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    <span>Previous</span>
+                </button>
+
+                <!-- Flip Card Button -->
+                <button id="flip-btn" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-stone-900 dark:bg-stone-100 hover:bg-stone-800 dark:hover:bg-white text-white dark:text-stone-900 font-semibold text-sm shadow-md transition active:scale-95">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 2v6h-6"></path>
+                        <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+                        <path d="M3 22v-6h6"></path>
+                        <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+                    </svg>
+                    <span>Flip Card</span>
+                </button>
+
+                <!-- Next Button -->
+                <button id="next-btn" type="button" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-white dark:bg-warm-900 hover:bg-stone-100 dark:hover:bg-warm-800 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-200 font-semibold text-sm shadow-sm transition active:scale-95">
+                    <span>Next</span>
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Keyboard Shortcuts Legend (Desktop) -->
+            <div class="hidden sm:flex items-center justify-center gap-5 mt-3 text-[11px] text-stone-400 dark:text-stone-500 font-medium">
+                <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">Space</kbd> Flip</span>
+                <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">→</kbd> Navigate</span>
+                <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">S</kbd> Strum</span>
+                <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">A</kbd> Pick</span>
+                <span class="flex items-center gap-1"><kbd class="px-1.5 py-0.5 rounded bg-stone-200/70 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-mono text-[10px]">M</kbd> Mastered</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        /**
+         * 1. GUITAR TUNING, MUSIC THEORY & 96-VOICING DATABASE
+         * Standard Tuning MIDI pitches (Low E2 to High E4):
+         * String 0 (6th): E2 = 40
+         * String 1 (5th): A2 = 45
+         * String 2 (4th): D3 = 50
+         * String 3 (3rd): G3 = 55
+         * String 4 (2nd): B3 = 59
+         * String 5 (1st): E4 = 64
+         */
+        const OPEN_STRING_MIDI = [40, 45, 50, 55, 59, 64];
+        const STRING_LABELS = ['E', 'A', 'D', 'G', 'B', 'e'];
+
+        const ROOTS = [
+            { id: 'C',  label: 'C',       semitone: 0,  preferFlats: false },
+            { id: 'Cs', label: 'C♯ / D♭', semitone: 1,  preferFlats: true  },
+            { id: 'D',  label: 'D',       semitone: 2,  preferFlats: false },
+            { id: 'Eb', label: 'D♯ / E♭', semitone: 3,  preferFlats: true  },
+            { id: 'E',  label: 'E',       semitone: 4,  preferFlats: false },
+            { id: 'F',  label: 'F',       semitone: 5,  preferFlats: true  },
+            { id: 'Fs', label: 'F♯ / G♭', semitone: 6,  preferFlats: false },
+            { id: 'G',  label: 'G',       semitone: 7,  preferFlats: false },
+            { id: 'Ab', label: 'G♯ / A♭', semitone: 8,  preferFlats: true  },
+            { id: 'A',  label: 'A',       semitone: 9,  preferFlats: false },
+            { id: 'Bb', label: 'A♯ / B♭', semitone: 10, preferFlats: true  },
+            { id: 'B',  label: 'B',       semitone: 11, preferFlats: false }
+        ];
+
+        const SHARP_NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+        const FLAT_NOTES  = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+        const ROOT_DISPLAY = {
+            'C':  { name: 'C',  symbol: 'C'  },
+            'Cs': { name: 'D♭', symbol: 'D♭' },
+            'D':  { name: 'D',  symbol: 'D'  },
+            'Eb': { name: 'E♭', symbol: 'E♭' },
+            'E':  { name: 'E',  symbol: 'E'  },
+            'F':  { name: 'F',  symbol: 'F'  },
+            'Fs': { name: 'F♯', symbol: 'F♯' },
+            'G':  { name: 'G',  symbol: 'G'  },
+            'Ab': { name: 'A♭', symbol: 'A♭' },
+            'A':  { name: 'A',  symbol: 'A'  },
+            'Bb': { name: 'B♭', symbol: 'B♭' },
+            'B':  { name: 'B',  symbol: 'B'  }
+        };
+
+        const CHORD_TYPES = [
+            {
+                id: 'major',
+                group: 'triad',
+                pillLabel: 'Major',
+                singularName: 'Major Triad',
+                titleSuffix: 'Major',
+                symbolSuffix: 'maj',
+                frontSymbolSuffix: '',
+                intervals: [0, 4, 7],
+                formula: '1 - 3 - 5'
+            },
+            {
+                id: 'minor',
+                group: 'triad',
+                pillLabel: 'Minor',
+                singularName: 'Minor Triad',
+                titleSuffix: 'Minor',
+                symbolSuffix: 'm',
+                frontSymbolSuffix: 'm',
+                intervals: [0, 3, 7],
+                formula: '1 - ♭3 - 5'
+            },
+            {
+                id: 'dom7',
+                group: 'seventh',
+                pillLabel: 'Dom 7',
+                singularName: 'Dominant 7th',
+                titleSuffix: 'Dominant 7th',
+                symbolSuffix: '7',
+                frontSymbolSuffix: '7',
+                intervals: [0, 4, 7, 10],
+                formula: '1 - 3 - 5 - ♭7'
+            },
+            {
+                id: 'maj7',
+                group: 'seventh',
+                pillLabel: 'Maj 7',
+                singularName: 'Major 7th',
+                titleSuffix: 'Major 7th',
+                symbolSuffix: 'maj7',
+                frontSymbolSuffix: 'maj7',
+                intervals: [0, 4, 7, 11],
+                formula: '1 - 3 - 5 - 7'
+            },
+            {
+                id: 'min7',
+                group: 'seventh',
+                pillLabel: 'Min 7',
+                singularName: 'Minor 7th',
+                titleSuffix: 'Minor 7th',
+                symbolSuffix: 'm7',
+                frontSymbolSuffix: 'm7',
+                intervals: [0, 3, 7, 10],
+                formula: '1 - ♭3 - 5 - ♭7'
+            },
+            {
+                id: 'halfdim7',
+                group: 'seventh',
+                pillLabel: 'Half-Dim',
+                singularName: 'Half-Diminished 7th',
+                titleSuffix: 'Half-Diminished 7th',
+                symbolSuffix: 'm7♭5',
+                frontSymbolSuffix: 'ø7',
+                intervals: [0, 3, 6, 10],
+                formula: '1 - ♭3 - ♭5 - ♭7'
+            },
+            {
+                id: 'diminished',
+                group: 'triad',
+                pillLabel: 'Dim',
+                singularName: 'Diminished Triad',
+                titleSuffix: 'Diminished',
+                symbolSuffix: 'dim',
+                frontSymbolSuffix: 'dim',
+                intervals: [0, 3, 6],
+                formula: '1 - ♭3 - ♭5'
+            },
+            {
+                id: 'augmented',
+                group: 'triad',
+                pillLabel: 'Aug',
+                singularName: 'Augmented Triad',
+                titleSuffix: 'Augmented',
+                symbolSuffix: 'aug',
+                frontSymbolSuffix: 'aug',
+                intervals: [0, 4, 8],
+                formula: '1 - 3 - ♯5'
+            }
+        ];
+
+        /**
+         * Authentic Open & Ergonomic Movable Guitar Chord Voicings
+         * frets: [E, A, D, G, B, e] where -1 = muted (X), 0 = open (O), >0 = absolute fret
+         * fingers: [E, A, D, G, B, e] where 0 = none/open, 1 = index, 2 = middle, 3 = ring, 4 = pinky
+         * barre: optional { fret, fromString, toString, finger }
+         */
+        const OPEN_VOICINGS = {
+            // Open Major Triads (C A G E D)
+            'C_major':  { frets: [-1, 3, 2, 0, 1, 0], fingers: [0, 3, 2, 0, 1, 0], shape: 'Open C-Shape' },
+            'A_major':  { frets: [-1, 0, 2, 2, 2, 0], fingers: [0, 0, 1, 2, 3, 0], shape: 'Open A-Shape' },
+            'G_major':  { frets: [3, 2, 0, 0, 0, 3],  fingers: [2, 1, 0, 0, 0, 3], shape: 'Open G-Shape' },
+            'E_major':  { frets: [0, 2, 2, 1, 0, 0],  fingers: [0, 2, 3, 1, 0, 0], shape: 'Open E-Shape' },
+            'D_major':  { frets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 0, 1, 3, 2], shape: 'Open D-Shape' },
+
+            // Open Minor Triads (Am Em Dm)
+            'A_minor':  { frets: [-1, 0, 2, 2, 1, 0], fingers: [0, 0, 2, 3, 1, 0], shape: 'Open Am-Shape' },
+            'E_minor':  { frets: [0, 2, 2, 0, 0, 0],  fingers: [0, 2, 3, 0, 0, 0], shape: 'Open Em-Shape' },
+            'D_minor':  { frets: [-1, -1, 0, 2, 3, 1], fingers: [0, 0, 0, 2, 3, 1], shape: 'Open Dm-Shape' },
+
+            // Open Dominant 7ths (C7 A7 G7 E7 D7 B7)
+            'C_dom7':   { frets: [-1, 3, 2, 3, 1, 0], fingers: [0, 3, 2, 4, 1, 0], shape: 'Open C7-Shape' },
+            'A_dom7':   { frets: [-1, 0, 2, 0, 2, 0], fingers: [0, 0, 2, 0, 3, 0], shape: 'Open A7-Shape' },
+            'G_dom7':   { frets: [3, 2, 0, 0, 0, 1],  fingers: [3, 2, 0, 0, 0, 1], shape: 'Open G7-Shape' },
+            'E_dom7':   { frets: [0, 2, 0, 1, 0, 0],  fingers: [0, 2, 0, 1, 0, 0], shape: 'Open E7-Shape' },
+            'D_dom7':   { frets: [-1, -1, 0, 2, 1, 2], fingers: [0, 0, 0, 2, 1, 3], shape: 'Open D7-Shape' },
+            'B_dom7':   { frets: [-1, 2, 1, 2, 0, 2], fingers: [0, 2, 1, 3, 0, 4], shape: 'Open B7-Shape' },
+
+            // Open Major 7ths (Cmaj7 Amaj7 Gmaj7 Emaj7 Dmaj7 Fmaj7)
+            'C_maj7':   { frets: [-1, 3, 2, 0, 0, 0], fingers: [0, 3, 2, 0, 0, 0], shape: 'Open Cmaj7-Shape' },
+            'A_maj7':   { frets: [-1, 0, 2, 1, 2, 0], fingers: [0, 0, 2, 1, 3, 0], shape: 'Open Amaj7-Shape' },
+            'G_maj7':   { frets: [3, 2, 0, 0, 0, 2],  fingers: [3, 2, 0, 0, 0, 1], shape: 'Open Gmaj7-Shape' },
+            'E_maj7':   { frets: [0, 2, 1, 1, 0, 0],  fingers: [0, 3, 1, 2, 0, 0], shape: 'Open Emaj7-Shape' },
+            'D_maj7':   { frets: [-1, -1, 0, 2, 2, 2], fingers: [0, 0, 0, 1, 1, 1], barre: { fret: 2, fromString: 3, toString: 5, finger: 1 }, shape: 'Open Dmaj7-Shape' },
+            'F_maj7':   { frets: [-1, -1, 3, 2, 1, 0], fingers: [0, 0, 3, 2, 1, 0], shape: 'Open Fmaj7-Shape' },
+
+            // Open Minor 7ths (Am7 Em7 Dm7 Bm7)
+            'A_min7':   { frets: [-1, 0, 2, 0, 1, 0], fingers: [0, 0, 2, 0, 1, 0], shape: 'Open Am7-Shape' },
+            'E_min7':   { frets: [0, 2, 0, 0, 0, 0],  fingers: [0, 2, 0, 0, 0, 0], shape: 'Open Em7-Shape' },
+            'D_min7':   { frets: [-1, -1, 0, 2, 1, 1], fingers: [0, 0, 0, 2, 1, 1], barre: { fret: 1, fromString: 4, toString: 5, finger: 1 }, shape: 'Open Dm7-Shape' },
+
+            // Open Half-Diminished 7ths (Em7b5 Am7b5 Dm7b5 Bm7b5)
+            'E_halfdim7': { frets: [0, 1, 2, 0, 3, 0],  fingers: [0, 1, 2, 0, 3, 0], shape: 'Open Em7♭5' },
+            'A_halfdim7': { frets: [-1, 0, 1, 0, 1, 0], fingers: [0, 0, 1, 0, 2, 0], shape: 'Open Am7♭5' },
+            'D_halfdim7': { frets: [-1, -1, 0, 1, 1, 1], fingers: [0, 0, 0, 1, 1, 1], barre: { fret: 1, fromString: 3, toString: 5, finger: 1 }, shape: 'Open Dm7♭5' },
+            'B_halfdim7': { frets: [-1, 2, 3, 2, 3, -1], fingers: [0, 1, 3, 2, 4, 0], shape: 'A-String m7♭5' },
+
+            // Open Diminished & Augmented Triads
+            'D_diminished': { frets: [-1, -1, 0, 1, 3, 1], fingers: [0, 0, 0, 1, 3, 2], shape: 'Open Ddim' },
+            'A_diminished': { frets: [-1, 0, 1, 2, 1, -1], fingers: [0, 0, 1, 3, 2, 0], shape: 'Open Adim' },
+            'E_diminished': { frets: [0, 1, 2, 0, -1, -1], fingers: [0, 1, 2, 0, 0, 0], shape: 'Open Edim' },
+            'C_augmented':  { frets: [-1, 3, 2, 1, 1, 0],  fingers: [0, 4, 3, 1, 2, 0], shape: 'Open Caug' },
+            'A_augmented':  { frets: [-1, 0, 3, 2, 2, 1],  fingers: [0, 0, 4, 2, 3, 1], shape: 'Open Aaug' },
+            'E_augmented':  { frets: [0, 3, 2, 1, 1, 0],   fingers: [0, 4, 3, 1, 2, 0], shape: 'Open Eaug' },
+            'D_augmented':  { frets: [-1, -1, 0, 3, 3, 2], fingers: [0, 0, 0, 2, 3, 1], shape: 'Open Daug' }
+        };
+
+        /**
+         * Build a movable guitar voicing for any root & chord quality when an open voicing isn't used.
+         * Selects the lowest comfortable neck position (frets 1 to 7) using standard E-shape or A-shape grips.
+         */
+        function buildMovableVoicing(rootSemitone, typeId) {
+            // E-string root fret (E=0 -> use 12 or prefer A-string; F=1, F#=2, G=3, Ab=4, A=5, Bb=6, B=7)
+            const fretOnE = (rootSemitone - 4 + 12) % 12; // 0 for E, 1 for F .. 7 for B, 8 for C
+            // A-string root fret (A=0; Bb=1, B=2, C=3, Db=4, D=5, Eb=6, E=7, F=8)
+            const fretOnA = (rootSemitone - 9 + 12) % 12; // 0 for A, 1 for Bb .. 7 for E
+
+            // Prefer E-shape when fretOnE is in [1..4] (F, F#, G, Ab), else A-shape when fretOnA is in [1..6] (Bb, B, C, Db, D, Eb)
+            const useEShape = (fretOnE >= 1 && fretOnE <= 4) || (fretOnA === 0 || fretOnA > 6);
+            const f = useEShape ? (fretOnE === 0 ? 12 : fretOnE) : (fretOnA === 0 ? 12 : fretOnA);
+
+            if (useEShape) {
+                switch (typeId) {
+                    case 'major':
+                        return {
+                            frets: [f, f + 2, f + 2, f + 1, f, f],
+                            fingers: [1, 3, 4, 2, 1, 1],
+                            barre: { fret: f, fromString: 0, toString: 5, finger: 1 },
+                            shape: 'E-Shape Barre'
+                        };
+                    case 'minor':
+                        return {
+                            frets: [f, f + 2, f + 2, f, f, f],
+                            fingers: [1, 3, 4, 1, 1, 1],
+                            barre: { fret: f, fromString: 0, toString: 5, finger: 1 },
+                            shape: 'Em-Shape Barre'
+                        };
+                    case 'dom7':
+                        return {
+                            frets: [f, f + 2, f, f + 1, f, f],
+                            fingers: [1, 3, 1, 2, 1, 1],
+                            barre: { fret: f, fromString: 0, toString: 5, finger: 1 },
+                            shape: 'E7-Shape Barre'
+                        };
+                    case 'maj7':
+                        return {
+                            frets: [f, -1, f + 1, f + 1, f, -1],
+                            fingers: [1, 0, 3, 4, 2, 0],
+                            shape: 'E-String Maj7'
+                        };
+                    case 'min7':
+                        return {
+                            frets: [f, f + 2, f, f, f, f],
+                            fingers: [1, 3, 1, 1, 1, 1],
+                            barre: { fret: f, fromString: 0, toString: 5, finger: 1 },
+                            shape: 'Em7-Shape Barre'
+                        };
+                    case 'halfdim7':
+                        return {
+                            frets: [f, -1, f, f, f - 1, -1],
+                            fingers: [2, 0, 3, 4, 1, 0],
+                            shape: 'E-String m7♭5'
+                        };
+                    case 'diminished':
+                        return {
+                            frets: [f, f + 1, f + 2, f, -1, -1],
+                            fingers: [1, 2, 4, 1, 0, 0],
+                            barre: { fret: f, fromString: 0, toString: 3, finger: 1 },
+                            shape: 'E-String Dim'
+                        };
+                    case 'augmented':
+                        return {
+                            frets: [f, f + 3, f + 2, f + 1, f + 1, -1],
+                            fingers: [1, 4, 3, 1, 2, 0],
+                            shape: 'E-String Aug'
+                        };
+                }
+            } else {
+                // A-String Root Movable Shapes
+                switch (typeId) {
+                    case 'major':
+                        return {
+                            frets: [-1, f, f + 2, f + 2, f + 2, f],
+                            fingers: [0, 1, 3, 3, 3, 1],
+                            barre: { fret: f, fromString: 1, toString: 5, finger: 1 },
+                            shape: 'A-Shape Barre'
+                        };
+                    case 'minor':
+                        return {
+                            frets: [-1, f, f + 2, f + 2, f + 1, f],
+                            fingers: [0, 1, 3, 4, 2, 1],
+                            barre: { fret: f, fromString: 1, toString: 5, finger: 1 },
+                            shape: 'Am-Shape Barre'
+                        };
+                    case 'dom7':
+                        return {
+                            frets: [-1, f, f + 2, f, f + 2, f],
+                            fingers: [0, 1, 3, 1, 4, 1],
+                            barre: { fret: f, fromString: 1, toString: 5, finger: 1 },
+                            shape: 'A7-Shape Barre'
+                        };
+                    case 'maj7':
+                        return {
+                            frets: [-1, f, f + 2, f + 1, f + 2, f],
+                            fingers: [0, 1, 3, 2, 4, 1],
+                            barre: { fret: f, fromString: 1, toString: 5, finger: 1 },
+                            shape: 'Amaj7-Shape Barre'
+                        };
+                    case 'min7':
+                        return {
+                            frets: [-1, f, f + 2, f, f + 1, f],
+                            fingers: [0, 1, 3, 1, 2, 1],
+                            barre: { fret: f, fromString: 1, toString: 5, finger: 1 },
+                            shape: 'Am7-Shape Barre'
+                        };
+                    case 'halfdim7':
+                        return {
+                            frets: [-1, f, f + 1, f, f + 1, -1],
+                            fingers: [0, 1, 3, 2, 4, 0],
+                            shape: 'A-String m7♭5'
+                        };
+                    case 'diminished':
+                        return {
+                            frets: [-1, f, f + 1, f + 2, f + 1, -1],
+                            fingers: [0, 1, 2, 4, 3, 0],
+                            shape: 'A-String Dim'
+                        };
+                    case 'augmented':
+                        return {
+                            frets: [-1, f, f + 3, f + 2, f + 2, f + 1],
+                            fingers: [0, 1, 4, 2, 3, 1],
+                            shape: 'A-String Aug'
+                        };
+                }
+            }
+        }
+
+        // All 24 Musical Keys (12 Major + 12 Natural Minor)
+        const MUSICAL_KEYS = [
+            { id: 'C_major',  label: 'C Major',  mode: 'major', tonicSemitone: 0,  noteNames: ['C', 'D', 'E', 'F', 'G', 'A', 'B'] },
+            { id: 'G_major',  label: 'G Major',  mode: 'major', tonicSemitone: 7,  noteNames: ['G', 'A', 'B', 'C', 'D', 'E', 'F♯'] },
+            { id: 'D_major',  label: 'D Major',  mode: 'major', tonicSemitone: 2,  noteNames: ['D', 'E', 'F♯', 'G', 'A', 'B', 'C♯'] },
+            { id: 'A_major',  label: 'A Major',  mode: 'major', tonicSemitone: 9,  noteNames: ['A', 'B', 'C♯', 'D', 'E', 'F♯', 'G♯'] },
+            { id: 'E_major',  label: 'E Major',  mode: 'major', tonicSemitone: 4,  noteNames: ['E', 'F♯', 'G♯', 'A', 'B', 'C♯', 'D♯'] },
+            { id: 'B_major',  label: 'B Major',  mode: 'major', tonicSemitone: 11, noteNames: ['B', 'C♯', 'D♯', 'E', 'F♯', 'G♯', 'A♯'] },
+            { id: 'Fs_major', label: 'F♯ Major', mode: 'major', tonicSemitone: 6,  noteNames: ['F♯', 'G♯', 'A♯', 'B', 'C♯', 'D♯', 'E♯'] },
+            { id: 'Db_major', label: 'D♭ Major', mode: 'major', tonicSemitone: 1,  noteNames: ['D♭', 'E♭', 'F', 'G♭', 'A♭', 'B♭', 'C'] },
+            { id: 'Ab_major', label: 'A♭ Major', mode: 'major', tonicSemitone: 8,  noteNames: ['A♭', 'B♭', 'C', 'D♭', 'E♭', 'F', 'G'] },
+            { id: 'Eb_major', label: 'E♭ Major', mode: 'major', tonicSemitone: 3,  noteNames: ['E♭', 'F', 'G', 'A♭', 'B♭', 'C', 'D'] },
+            { id: 'Bb_major', label: 'B♭ Major', mode: 'major', tonicSemitone: 10, noteNames: ['B♭', 'C', 'D', 'E♭', 'F', 'G', 'A'] },
+            { id: 'F_major',  label: 'F Major',  mode: 'major', tonicSemitone: 5,  noteNames: ['F', 'G', 'A', 'B♭', 'C', 'D', 'E'] },
+
+            { id: 'A_minor',  label: 'A Minor',  mode: 'minor', tonicSemitone: 9,  noteNames: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] },
+            { id: 'E_minor',  label: 'E Minor',  mode: 'minor', tonicSemitone: 4,  noteNames: ['E', 'F♯', 'G', 'A', 'B', 'C', 'D'] },
+            { id: 'B_minor',  label: 'B Minor',  mode: 'minor', tonicSemitone: 11, noteNames: ['B', 'C♯', 'D', 'E', 'F♯', 'G', 'A'] },
+            { id: 'Fs_minor', label: 'F♯ Minor', mode: 'minor', tonicSemitone: 6,  noteNames: ['F♯', 'G♯', 'A', 'B', 'C♯', 'D', 'E'] },
+            { id: 'Cs_minor', label: 'C♯ Minor', mode: 'minor', tonicSemitone: 1,  noteNames: ['C♯', 'D♯', 'E', 'F♯', 'G♯', 'A', 'B'] },
+            { id: 'Gs_minor', label: 'G♯ Minor', mode: 'minor', tonicSemitone: 8,  noteNames: ['G♯', 'A♯', 'B', 'C♯', 'D♯', 'E', 'F♯'] },
+            { id: 'Eb_minor', label: 'E♭ Minor', mode: 'minor', tonicSemitone: 3,  noteNames: ['E♭', 'F', 'G♭', 'A♭', 'B♭', 'C♭', 'D♭'] },
+            { id: 'Bb_minor', label: 'B♭ Minor', mode: 'minor', tonicSemitone: 10, noteNames: ['B♭', 'C', 'D♭', 'E♭', 'F', 'G♭', 'A♭'] },
+            { id: 'F_minor',  label: 'F Minor',  mode: 'minor', tonicSemitone: 5,  noteNames: ['F', 'G', 'A♭', 'B♭', 'C', 'D♭', 'E♭'] },
+            { id: 'C_minor',  label: 'C Minor',  mode: 'minor', tonicSemitone: 0,  noteNames: ['C', 'D', 'E♭', 'F', 'G', 'A♭', 'B♭'] },
+            { id: 'G_minor',  label: 'G Minor',  mode: 'minor', tonicSemitone: 7,  noteNames: ['G', 'A', 'B♭', 'C', 'D', 'E♭', 'F'] },
+            { id: 'D_minor',  label: 'D Minor',  mode: 'minor', tonicSemitone: 2,  noteNames: ['D', 'E', 'F', 'G', 'A', 'B♭', 'C'] }
+        ];
+
+        const DIATONIC_PATTERNS = {
+            major: {
+                scaleIntervals: [0, 2, 4, 5, 7, 9, 11],
+                triads: [
+                    { degreeIdx: 0, typeId: 'major',      roman: 'I',    funcName: 'Tonic' },
+                    { degreeIdx: 1, typeId: 'minor',      roman: 'ii',   funcName: 'Supertonic' },
+                    { degreeIdx: 2, typeId: 'minor',      roman: 'iii',  funcName: 'Mediant' },
+                    { degreeIdx: 3, typeId: 'major',      roman: 'IV',   funcName: 'Subdominant' },
+                    { degreeIdx: 4, typeId: 'major',      roman: 'V',    funcName: 'Dominant' },
+                    { degreeIdx: 5, typeId: 'minor',      roman: 'vi',   funcName: 'Relative Minor' },
+                    { degreeIdx: 6, typeId: 'diminished', roman: 'vii°', funcName: 'Leading Tone' }
+                ],
+                sevenths: [
+                    { degreeIdx: 0, typeId: 'maj7',     roman: 'Imaj7',  funcName: 'Tonic 7th' },
+                    { degreeIdx: 1, typeId: 'min7',     roman: 'ii7',    funcName: 'Supertonic 7th' },
+                    { degreeIdx: 2, typeId: 'min7',     roman: 'iii7',   funcName: 'Mediant 7th' },
+                    { degreeIdx: 3, typeId: 'maj7',     roman: 'IVmaj7', funcName: 'Subdominant 7th' },
+                    { degreeIdx: 4, typeId: 'dom7',     roman: 'V7',     funcName: 'Dominant 7th' },
+                    { degreeIdx: 5, typeId: 'min7',     roman: 'vi7',    funcName: 'Submediant 7th' },
+                    { degreeIdx: 6, typeId: 'halfdim7', roman: 'viiø7',  funcName: 'Half-Dim Leading' }
+                ]
+            },
+            minor: {
+                scaleIntervals: [0, 2, 3, 5, 7, 8, 10],
+                triads: [
+                    { degreeIdx: 0, typeId: 'minor',      roman: 'i',   funcName: 'Tonic' },
+                    { degreeIdx: 1, typeId: 'diminished', roman: 'ii°', funcName: 'Supertonic' },
+                    { degreeIdx: 2, typeId: 'major',      roman: 'III', funcName: 'Relative Major' },
+                    { degreeIdx: 3, typeId: 'minor',      roman: 'iv',  funcName: 'Subdominant' },
+                    { degreeIdx: 4, typeId: 'minor',      roman: 'v',   funcName: 'Minor Dominant' },
+                    { degreeIdx: 5, typeId: 'major',      roman: 'VI',  funcName: 'Submediant' },
+                    { degreeIdx: 6, typeId: 'major',      roman: 'VII', funcName: 'Subtonic' }
+                ],
+                sevenths: [
+                    { degreeIdx: 0, typeId: 'min7',     roman: 'im7',     funcName: 'Tonic 7th' },
+                    { degreeIdx: 1, typeId: 'halfdim7', roman: 'iiø7',    funcName: 'Half-Dim Supertonic' },
+                    { degreeIdx: 2, typeId: 'maj7',     roman: 'IIImaj7', funcName: 'Mediant 7th' },
+                    { degreeIdx: 3, typeId: 'min7',     roman: 'ivm7',    funcName: 'Subdominant 7th' },
+                    { degreeIdx: 4, typeId: 'min7',     roman: 'vm7',     funcName: 'Dominant 7th' },
+                    { degreeIdx: 5, typeId: 'maj7',     roman: 'VImaj7',  funcName: 'Submediant 7th' },
+                    { degreeIdx: 6, typeId: 'dom7',     roman: 'VII7',    funcName: 'Subtonic 7th' }
+                ]
+            }
+        };
+
+        function generateAllGuitarChords() {
+            const deck = [];
+            CHORD_TYPES.forEach(type => {
+                ROOTS.forEach(root => {
+                    let useFlats = root.preferFlats;
+                    if (root.id === 'Fs' && (type.id === 'diminished' || type.id === 'min7' || type.id === 'halfdim7')) {
+                        useFlats = false;
+                    }
+                    const palette = useFlats ? FLAT_NOTES : SHARP_NOTES;
+                    const displayRoot = ROOT_DISPLAY[root.id];
+
+                    const semitones = type.intervals.map(interval => (root.semitone + interval) % 12);
+                    const noteNames = semitones.map(s => palette[s]);
+
+                    const key = `${root.id}_${type.id}`;
+                    const voicing = OPEN_VOICINGS[key] || buildMovableVoicing(root.semitone, type.id);
+                    const isOpen = voicing.frets.some(f => f === 0);
+
+                    deck.push({
+                        id: key,
+                        rootId: root.id,
+                        rootSemitone: root.semitone,
+                        rootLabel: root.label,
+                        categoryId: type.id,
+                        categoryGroup: type.group,
+                        singularName: type.singularName,
+                        name: `${displayRoot.name} ${type.titleSuffix}`,
+                        frontSymbol: `${displayRoot.symbol}${type.frontSymbolSuffix}`,
+                        backSymbol: `${displayRoot.symbol}${type.symbolSuffix}`,
+                        notes: noteNames,
+                        formula: type.formula,
+                        voicing: voicing,
+                        isOpen: isOpen
+                    });
+                });
+            });
+            return deck;
+        }
+
+        const ALL_CHORDS = generateAllGuitarChords();
+
+        /**
+         * 2. WEB AUDIO API ACOUSTIC GUITAR SYNTHESIZER
+         * Combines Karplus-Strong plucked-string filtered noise burst with warm harmonic body resonance.
+         */
+        class AcousticGuitarSynth {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            midiToFreq(midiNote) {
+                return 440 * Math.pow(2, (midiNote - 69) / 12);
+            }
+
+            pluckString(stringIndex, fret, startTimeOffset = 0, duration = 2.2, velocity = 0.28) {
+                if (fret === null || fret === undefined || fret < 0) return;
+
+                try {
+                    this.init();
+                    const now = this.ctx.currentTime + startTimeOffset;
+                    const midi = OPEN_STRING_MIDI[stringIndex] + fret;
+                    const freq = this.midiToFreq(midi);
+
+                    // 1. Karplus-Strong style pick transient (short filtered noise burst)
+                    const burstLength = Math.max(1, Math.floor(this.ctx.sampleRate * 0.018));
+                    const noiseBuffer = this.ctx.createBuffer(1, burstLength, this.ctx.sampleRate);
+                    const data = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < burstLength; i++) {
+                        data[i] = (Math.random() * 2 - 1) * (1 - i / burstLength);
+                    }
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = noiseBuffer;
+
+                    const noiseFilter = this.ctx.createBiquadFilter();
+                    noiseFilter.type = 'bandpass';
+                    noiseFilter.frequency.setValueAtTime(Math.min(3200, freq * 3.5), now);
+                    noiseFilter.Q.setValueAtTime(1.5, now);
+
+                    const noiseGain = this.ctx.createGain();
+                    noiseGain.gain.setValueAtTime(velocity * 0.85, now);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+                    noise.connect(noiseFilter);
+                    noiseFilter.connect(noiseGain);
+                    noiseGain.connect(this.ctx.destination);
+                    noise.start(now);
+
+                    // 2. Acoustic Guitar String Harmonics (Sawtooth + Triangle through warm body lowpass)
+                    const oscFundamental = this.ctx.createOscillator();
+                    oscFundamental.type = 'triangle';
+                    oscFundamental.frequency.setValueAtTime(freq, now);
+
+                    const oscHarmonic = this.ctx.createOscillator();
+                    oscHarmonic.type = 'sawtooth';
+                    oscHarmonic.frequency.setValueAtTime(freq, now);
+
+                    const oscOctave = this.ctx.createOscillator();
+                    oscOctave.type = 'sine';
+                    oscOctave.frequency.setValueAtTime(freq * 2, now);
+
+                    // String brightness decay filter (high frequencies damp faster on acoustic strings)
+                    const stringFilter = this.ctx.createBiquadFilter();
+                    stringFilter.type = 'lowpass';
+                    stringFilter.frequency.setValueAtTime(Math.min(4200, freq * 6.5), now);
+                    stringFilter.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.4), now + duration * 0.85);
+
+                    // Acoustic wood body warmth peak around 180Hz
+                    const bodyFilter = this.ctx.createBiquadFilter();
+                    bodyFilter.type = 'peaking';
+                    bodyFilter.frequency.setValueAtTime(185, now);
+                    bodyFilter.Q.setValueAtTime(1.2, now);
+                    bodyFilter.gain.setValueAtTime(3.5, now);
+
+                    const harmGain = this.ctx.createGain();
+                    harmGain.gain.setValueAtTime(0.32, now);
+
+                    const octGain = this.ctx.createGain();
+                    octGain.gain.setValueAtTime(0.16, now);
+                    octGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+                    const envGain = this.ctx.createGain();
+                    envGain.gain.setValueAtTime(0.0001, now);
+                    envGain.gain.linearRampToValueAtTime(velocity, now + 0.009);
+                    envGain.gain.exponentialRampToValueAtTime(velocity * 0.48, now + 0.35);
+                    envGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                    oscFundamental.connect(stringFilter);
+                    oscHarmonic.connect(harmGain);
+                    harmGain.connect(stringFilter);
+                    oscOctave.connect(octGain);
+                    octGain.connect(stringFilter);
+
+                    stringFilter.connect(bodyFilter);
+                    bodyFilter.connect(envGain);
+                    envGain.connect(this.ctx.destination);
+
+                    oscFundamental.start(now);
+                    oscHarmonic.start(now);
+                    oscOctave.start(now);
+
+                    oscFundamental.stop(now + duration + 0.05);
+                    oscHarmonic.stop(now + duration + 0.05);
+                    oscOctave.stop(now + duration + 0.05);
+
+                    this.triggerStringVisual(stringIndex, startTimeOffset * 1000);
+                } catch (err) {
+                    console.warn('Web Audio playback skipped:', err);
+                }
+            }
+
+            strumChord(frets) {
+                if (!frets || frets.length !== 6) return;
+                const activeCount = frets.filter(f => f >= 0).length;
+                if (activeCount === 0) return;
+
+                const perStringVel = Math.min(0.24, 0.78 / activeCount);
+                let delayStep = 0;
+                for (let s = 0; s < 6; s++) {
+                    if (frets[s] >= 0) {
+                        // Realistic downstroke strum timing (~26ms between strings)
+                        this.pluckString(s, frets[s], delayStep * 0.026, 2.3, perStringVel);
+                        delayStep++;
+                    }
+                }
+            }
+
+            pickArpeggio(frets) {
+                if (!frets || frets.length !== 6) return;
+                let step = 0;
+                for (let s = 0; s < 6; s++) {
+                    if (frets[s] >= 0) {
+                        this.pluckString(s, frets[s], step * 0.16, 1.8, 0.25);
+                        step++;
+                    }
+                }
+            }
+
+            triggerStringVisual(stringIndex, delayMs) {
+                setTimeout(() => {
+                    const strEl = document.querySelector(`[data-string-idx="${stringIndex}"]`);
+                    if (strEl) {
+                        strEl.classList.remove('string-vibrating');
+                        void strEl.offsetWidth; // trigger reflow
+                        strEl.classList.add('string-vibrating');
+                    }
+                }, delayMs);
+            }
+        }
+
+        const guitarSynth = new AcousticGuitarSynth();
+
+        /**
+         * 3. APPLICATION STATE & STORAGE
+         */
+        function loadMasteredIds() {
+            try {
+                const raw = localStorage.getItem('fretdeck_mastered');
+                return raw ? new Set(JSON.parse(raw)) : new Set();
+            } catch (e) {
+                return new Set();
+            }
+        }
+
+        const state = {
+            selectedKey: 'ALL',
+            selectedCategory: 'ALL',
+            selectedRoot: 'ALL',
+            studyFilter: 'ALL',
+            filteredDeck: [...ALL_CHORDS],
+            currentIndex: 0,
+            isFlipped: false,
+            autoStrum: true,
+            masteredIds: loadMasteredIds()
+        };
+
+        function saveMastered() {
+            try {
+                localStorage.setItem('fretdeck_mastered', JSON.stringify([...state.masteredIds]));
+            } catch (e) {
+                // Ignore storage errors
+            }
+            updateMasteryBadge();
+        }
+
+        /**
+         * 4. INTERACTIVE VERTICAL SVG GUITAR CHORD DIAGRAM RENDERER
+         */
+        function renderGuitarDiagram(chord) {
+            const container = document.getElementById('fretboard-container');
+            if (!container || !chord) return;
+
+            const { frets, fingers, barre } = chord.voicing;
+            const rootSemitone = chord.rootSemitone;
+
+            // Calculate base fret window (always 5 frets tall)
+            const frettedValues = frets.filter(f => f > 0);
+            const minFret = frettedValues.length ? Math.min(...frettedValues) : 1;
+            const maxFret = frettedValues.length ? Math.max(...frettedValues) : 4;
+
+            let baseFret = 1;
+            if (maxFret > 5) {
+                baseFret = minFret;
+            }
+
+            // SVG Coordinate Geometry
+            const svgW = 240;
+            const svgH = 266;
+            const leftMargin = 42;
+            const topMargin = 38;
+            const stringSpacing = 32; // 5 gaps * 32 = 160px width (x = 42 to 202)
+            const fretSpacing = 38;   // 5 frets * 38 = 190px height (y = 38 to 228)
+            const numFrets = 5;
+            const boardWidth = stringSpacing * 5;
+            const boardHeight = fretSpacing * numFrets;
+
+            let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto block select-none" role="img" aria-label="Guitar chord diagram for ${chord.name}">`;
+
+            // Fretboard wood backing rectangle
+            svg += `<rect x="${leftMargin - 6}" y="${topMargin}" width="${boardWidth + 12}" height="${boardHeight}" rx="4" fill="#292524" opacity="0.06" />`;
+
+            // Draw Horizontal Fret Wires
+            for (let f = 0; f <= numFrets; f++) {
+                const y = topMargin + f * fretSpacing;
+                if (f === 0 && baseFret === 1) {
+                    // Thick Guitar Nut at top
+                    svg += `<line x1="${leftMargin - 2}" y1="${y}" x2="${leftMargin + boardWidth + 2}" y2="${y}" stroke="#57534E" stroke-width="5.5" stroke-linecap="round" />`;
+                } else {
+                    svg += `<line x1="${leftMargin}" y1="${y}" x2="${leftMargin + boardWidth}" y2="${y}" stroke="#A8A29E" stroke-width="${f === 0 ? 2.5 : 1.75}" />`;
+                }
+            }
+
+            // Base Fret Position Label (e.g., "3fr" on left of first fret row)
+            if (baseFret > 1) {
+                const labelY = topMargin + fretSpacing * 0.62;
+                svg += `<text x="${leftMargin - 12}" y="${labelY}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#EA580C">${baseFret}fr</text>`;
+            }
+
+            // Draw 6 Vertical Strings (with realistic gauge thickness from Low E to High e)
+            const stringWidths = [2.6, 2.3, 2.0, 1.7, 1.4, 1.15];
+            for (let s = 0; s < 6; s++) {
+                const x = leftMargin + s * stringSpacing;
+                const fretVal = frets[s];
+                const isMuted = fretVal < 0;
+
+                svg += `
+                    <g class="guitar-string-hit" data-string-idx="${s}" onclick="guitarSynth.pluckString(${s}, ${fretVal}, 0, 2.0, 0.3)">
+                        <!-- Invisible wider touch target for easy string plucking -->
+                        <rect x="${x - 14}" y="${topMargin - 24}" width="28" height="${boardHeight + 48}" fill="transparent" />
+                        <rect class="string-hover-glow" x="${x - 5}" y="${topMargin}" width="10" height="${boardHeight}" rx="3" fill="#EA580C" opacity="0" />
+                        <line x1="${x}" y1="${topMargin}" x2="${x}" y2="${topMargin + boardHeight}" stroke="${isMuted ? '#A8A29E' : '#78716C'}" stroke-width="${stringWidths[s]}" opacity="${isMuted ? '0.45' : '0.9'}" />
+                    </g>
+                `;
+            }
+
+            // Draw Barre Bar (if chord uses an index/ring barre)
+            if (barre && barre.fret >= baseFret && barre.fret < baseFret + numFrets) {
+                const relFret = barre.fret - baseFret + 1;
+                const cy = topMargin + (relFret - 0.5) * fretSpacing;
+                const x1 = leftMargin + barre.fromString * stringSpacing;
+                const x2 = leftMargin + barre.toString * stringSpacing;
+                const barWidth = (x2 - x1) + 22;
+
+                svg += `
+                    <g pointer-events="none">
+                        <rect x="${x1 - 11}" y="${cy - 10.5}" width="${barWidth}" height="21" rx="10.5" fill="#F59E0B" opacity="0.92" stroke="#D97706" stroke-width="1.5" />
+                    </g>
+                `;
+            }
+
+            // Draw Top Indicators (X for muted, O for open) + Fretted Dots + Bottom String Names
+            for (let s = 0; s < 6; s++) {
+                const x = leftMargin + s * stringSpacing;
+                const fretVal = frets[s];
+                const fingerVal = fingers ? fingers[s] : 0;
+
+                // Top Muted (X) or Open (O) marker
+                const topY = topMargin - 14;
+                if (fretVal < 0) {
+                    svg += `<text x="${x}" y="${topY + 4}" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#78716C">✕</text>`;
+                } else if (fretVal === 0) {
+                    const openSemitone = OPEN_STRING_MIDI[s] % 12;
+                    const isRoot = openSemitone === rootSemitone;
+                    svg += `<circle cx="${x}" cy="${topY}" r="5.5" fill="${isRoot ? '#EA580C' : 'none'}" stroke="${isRoot ? '#EA580C' : '#F59E0B'}" stroke-width="2.2" pointer-events="none" />`;
+                } else {
+                    // Fretted Note Dot
+                    const relFret = fretVal - baseFret + 1;
+                    if (relFret >= 1 && relFret <= numFrets) {
+                        const cy = topMargin + (relFret - 0.5) * fretSpacing;
+                        const noteSemitone = (OPEN_STRING_MIDI[s] + fretVal) % 12;
+                        const isRoot = noteSemitone === rootSemitone;
+
+                        const fill = isRoot ? '#EA580C' : '#F59E0B';
+                        const stroke = isRoot ? '#9A3412' : '#B45309';
+                        const textFill = isRoot ? '#FFFFFF' : '#1C1917';
+
+                        svg += `
+                            <g pointer-events="none">
+                                <circle cx="${x}" cy="${cy}" r="11" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
+                                ${fingerVal > 0 ? `<text x="${x}" y="${cy + 4}" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="${textFill}">${fingerVal}</text>` : ''}
+                            </g>
+                        `;
+                    }
+                }
+
+                // Bottom String Label (E A D G B e)
+                const bottomY = topMargin + boardHeight + 18;
+                svg += `<text x="${x}" y="${bottomY}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#78716C">${STRING_LABELS[s]}</text>`;
+            }
+
+            svg += `</svg>`;
+            container.innerHTML = svg;
+        }
+
+        /**
+         * 5. DROPDOWNS & FILTER PILLS INITIALIZATION
+         */
+        function renderCategoryPills() {
+            const catContainer = document.getElementById('category-filters');
+            if (!catContainer) return;
+
+            const categories = [
+                { id: 'ALL', pillLabel: 'All Types' },
+                { id: 'GROUP_OPEN', pillLabel: 'Open Chords' },
+                { id: 'GROUP_TRIADS', pillLabel: 'Triads' },
+                { id: 'GROUP_SEVENTHS', pillLabel: '7th Chords' },
+                ...CHORD_TYPES
+            ];
+
+            catContainer.innerHTML = categories.map(cat => {
+                const isActive = state.selectedCategory === cat.id;
+                return `
+                    <button type="button" data-cat="${cat.id}" class="cat-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition border ${
+                        isActive
+                        ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                        : 'bg-white dark:bg-warm-900 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-warm-800'
+                    }">
+                        ${cat.pillLabel}
+                    </button>
+                `;
+            }).join('');
+
+            catContainer.querySelectorAll('.cat-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedCategory = btn.dataset.cat;
+                    renderCategoryPills();
+                    applyFilters();
+                });
+            });
+        }
+
+        function populateDropdowns() {
+            const keySelect = document.getElementById('keySelect');
+            const rootSelect = document.getElementById('rootSelect');
+
+            if (keySelect) {
+                keySelect.innerHTML = '';
+                const defaultKeyOpt = document.createElement('option');
+                defaultKeyOpt.value = 'ALL';
+                defaultKeyOpt.textContent = 'All Keys (96 Chords)';
+                keySelect.appendChild(defaultKeyOpt);
+
+                const majorGroup = document.createElement('optgroup');
+                majorGroup.label = 'Major Keys (12)';
+                MUSICAL_KEYS.filter(k => k.mode === 'major').forEach(k => {
+                    const opt = document.createElement('option');
+                    opt.value = k.id;
+                    opt.textContent = k.label;
+                    majorGroup.appendChild(opt);
+                });
+                keySelect.appendChild(majorGroup);
+
+                const minorGroup = document.createElement('optgroup');
+                minorGroup.label = 'Natural Minor Keys (12)';
+                MUSICAL_KEYS.filter(k => k.mode === 'minor').forEach(k => {
+                    const opt = document.createElement('option');
+                    opt.value = k.id;
+                    opt.textContent = k.label;
+                    minorGroup.appendChild(opt);
+                });
+                keySelect.appendChild(minorGroup);
+
+                keySelect.value = state.selectedKey;
+            }
+
+            if (rootSelect) {
+                rootSelect.innerHTML = '';
+                const defaultRootOpt = document.createElement('option');
+                defaultRootOpt.value = 'ALL';
+                defaultRootOpt.textContent = 'All Roots';
+                rootSelect.appendChild(defaultRootOpt);
+
+                ROOTS.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = r.label;
+                    rootSelect.appendChild(opt);
+                });
+
+                rootSelect.value = state.selectedRoot;
+            }
+        }
+
+        /**
+         * 6. FILTERING, KEY DECK GENERATION & CARD RENDERING
+         */
+        function matchesCategoryFilter(chord) {
+            if (state.selectedCategory === 'ALL') return true;
+            if (state.selectedCategory === 'GROUP_OPEN') return chord.isOpen;
+            if (state.selectedCategory === 'GROUP_TRIADS') return chord.categoryGroup === 'triad';
+            if (state.selectedCategory === 'GROUP_SEVENTHS') return chord.categoryGroup === 'seventh';
+            return chord.categoryId === state.selectedCategory;
+        }
+
+        function matchesStudyFilter(chord) {
+            const isMastered = state.masteredIds.has(chord.id);
+            if (state.studyFilter === 'ALL') return true;
+            if (state.studyFilter === 'MASTERED') return isMastered;
+            if (state.studyFilter === 'PRACTICE') return !isMastered;
+            return true;
+        }
+
+        function buildKeyDeck(keyObj) {
+            const pattern = DIATONIC_PATTERNS[keyObj.mode];
+            const typeMap = Object.fromEntries(CHORD_TYPES.map(t => [t.id, t]));
+            const orderedDegrees = [...pattern.triads, ...pattern.sevenths];
+            const keyDeck = [];
+
+            orderedDegrees.forEach((deg, orderIdx) => {
+                const scaleSemi = (keyObj.tonicSemitone + pattern.scaleIntervals[deg.degreeIdx]) % 12;
+                const baseChord = ALL_CHORDS.find(c => c.rootSemitone === scaleSemi && c.categoryId === deg.typeId);
+                if (!baseChord) return;
+
+                const chordType = typeMap[deg.typeId];
+                const keyRootName = keyObj.noteNames[deg.degreeIdx];
+
+                const keySpelledNotes = chordType.intervals.map((interval, idx) => {
+                    const targetSemi = (scaleSemi + interval) % 12;
+                    const scaleStepOffset = idx * 2;
+                    const expectedScaleDeg = (deg.degreeIdx + scaleStepOffset) % 7;
+                    const expectedScaleSemi = (keyObj.tonicSemitone + pattern.scaleIntervals[expectedScaleDeg]) % 12;
+                    if (expectedScaleSemi === targetSemi) {
+                        return keyObj.noteNames[expectedScaleDeg];
+                    }
+                    return baseChord.notes[idx];
+                });
+
+                keyDeck.push({
+                    ...baseChord,
+                    name: `${keyRootName} ${chordType.titleSuffix}`,
+                    frontSymbol: `${keyRootName}${chordType.frontSymbolSuffix}`,
+                    backSymbol: `${keyRootName}${chordType.symbolSuffix}`,
+                    notes: keySpelledNotes,
+                    keyBadge: `${deg.roman} • ${deg.funcName}`,
+                    scaleOrder: orderIdx
+                });
+            });
+
+            return keyDeck;
+        }
+
+        function applyFilters(preserveCurrentId = null) {
+            let sourceDeck = ALL_CHORDS;
+
+            if (state.selectedKey !== 'ALL') {
+                const keyObj = MUSICAL_KEYS.find(k => k.id === state.selectedKey);
+                sourceDeck = keyObj ? buildKeyDeck(keyObj) : [];
+            }
+
+            state.filteredDeck = sourceDeck.filter(chord => {
+                const matchCat = matchesCategoryFilter(chord);
+                const matchRoot = state.selectedRoot === 'ALL' || chord.rootId === state.selectedRoot;
+                const matchStudy = matchesStudyFilter(chord);
+                return matchCat && matchRoot && matchStudy;
+            });
+
+            if (preserveCurrentId) {
+                const foundIdx = state.filteredDeck.findIndex(c => c.id === preserveCurrentId);
+                state.currentIndex = foundIdx >= 0 ? foundIdx : 0;
+            } else {
+                state.currentIndex = 0;
+            }
+
+            state.isFlipped = false;
+            renderCard();
+        }
+
+        function shuffleDeck() {
+            if (state.filteredDeck.length <= 1) return;
+            for (let i = state.filteredDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [state.filteredDeck[i], state.filteredDeck[j]] = [state.filteredDeck[j], state.filteredDeck[i]];
+            }
+            state.currentIndex = 0;
+            state.isFlipped = false;
+            renderCard();
+        }
+
+        function updateMasteryBadge() {
+            const badge = document.getElementById('mastery-count');
+            if (badge) badge.textContent = state.masteredIds.size;
+        }
+
+        function renderCard() {
+            const total = state.filteredDeck.length;
+            const counterEl = document.getElementById('card-counter');
+            const progressEl = document.getElementById('progress-bar');
+            const emptyStateEl = document.getElementById('empty-state');
+            const cardWrapperEl = document.getElementById('card-wrapper');
+            const innerEl = document.getElementById('flashcard-inner');
+
+            updateMasteryBadge();
+
+            if (total === 0) {
+                if (counterEl) counterEl.textContent = '0 cards';
+                if (progressEl) progressEl.style.width = '0%';
+                if (emptyStateEl) emptyStateEl.classList.remove('hidden');
+                if (cardWrapperEl) cardWrapperEl.classList.add('hidden');
+                return;
+            }
+
+            if (emptyStateEl) emptyStateEl.classList.add('hidden');
+            if (cardWrapperEl) cardWrapperEl.classList.remove('hidden');
+
+            if (state.currentIndex >= total) state.currentIndex = 0;
+            if (state.currentIndex < 0) state.currentIndex = total - 1;
+
+            const chord = state.filteredDeck[state.currentIndex];
+
+            if (counterEl) counterEl.textContent = `Card ${state.currentIndex + 1} of ${total}`;
+            if (progressEl) {
+                const pct = ((state.currentIndex + 1) / total) * 100;
+                progressEl.style.width = `${pct}%`;
+            }
+
+            if (innerEl) {
+                if (state.isFlipped) {
+                    innerEl.classList.add('rotate-y-180');
+                } else {
+                    innerEl.classList.remove('rotate-y-180');
+                }
+            }
+
+            // Front Face
+            document.getElementById('front-category-badge').textContent = chord.singularName;
+            document.getElementById('front-voicing-badge').textContent = chord.voicing.shape;
+            document.getElementById('front-symbol').textContent = chord.frontSymbol;
+            document.getElementById('front-name').textContent = chord.name;
+
+            const frontDegreeBadge = document.getElementById('front-degree-badge');
+            const backDegreeBadge = document.getElementById('back-degree-badge');
+            if (chord.keyBadge) {
+                frontDegreeBadge.textContent = chord.keyBadge;
+                frontDegreeBadge.classList.remove('hidden');
+                backDegreeBadge.textContent = chord.keyBadge;
+                backDegreeBadge.classList.remove('hidden');
+            } else {
+                frontDegreeBadge.classList.add('hidden');
+                backDegreeBadge.classList.add('hidden');
+            }
+
+            // Back Face
+            document.getElementById('back-title').textContent = chord.name;
+            document.getElementById('back-symbol').textContent = chord.backSymbol;
+            document.getElementById('back-subtitle').textContent = `${chord.singularName} • ${chord.voicing.shape}`;
+            document.getElementById('back-notes').textContent = chord.notes.join(' - ');
+            document.getElementById('back-formula').textContent = chord.formula;
+
+            // Tab readout (e.g., "X 3 2 0 1 0")
+            const tabStr = chord.voicing.frets.map(f => (f < 0 ? 'X' : f)).join(' ');
+            document.getElementById('back-tab-readout').textContent = tabStr;
+
+            // Mastery Badges
+            const isMastered = state.masteredIds.has(chord.id);
+            document.querySelectorAll('.mastery-toggle-btn').forEach(btn => {
+                const iconSpan = btn.querySelector('.mastery-icon');
+                const labelSpan = btn.querySelector('.mastery-label');
+
+                if (isMastered) {
+                    btn.className = 'mastery-toggle-btn flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition z-10 shrink-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
+                    iconSpan.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>`;
+                    labelSpan.textContent = 'Mastered';
+                } else {
+                    btn.className = 'mastery-toggle-btn flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition z-10 shrink-0 bg-stone-100 dark:bg-warm-800 text-stone-600 dark:text-stone-400 border-stone-200 dark:border-stone-700 hover:border-emerald-500/40';
+                    iconSpan.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/></svg>`;
+                    labelSpan.textContent = 'Needs Practice';
+                }
+            });
+
+            renderGuitarDiagram(chord);
+        }
+
+        function toggleFlip() {
+            if (state.filteredDeck.length === 0) return;
+            state.isFlipped = !state.isFlipped;
+            const innerEl = document.getElementById('flashcard-inner');
+
+            if (state.isFlipped) {
+                innerEl.classList.add('rotate-y-180');
+                if (state.autoStrum) {
+                    const chord = state.filteredDeck[state.currentIndex];
+                    guitarSynth.strumChord(chord.voicing.frets);
+                }
+            } else {
+                innerEl.classList.remove('rotate-y-180');
+            }
+        }
+
+        function goNext() {
+            if (state.filteredDeck.length === 0) return;
+            state.currentIndex = (state.currentIndex + 1) % state.filteredDeck.length;
+            state.isFlipped = false;
+            renderCard();
+        }
+
+        function goPrev() {
+            if (state.filteredDeck.length === 0) return;
+            state.currentIndex = (state.currentIndex - 1 + state.filteredDeck.length) % state.filteredDeck.length;
+            state.isFlipped = false;
+            renderCard();
+        }
+
+        function toggleCurrentMastery() {
+            if (state.filteredDeck.length === 0) return;
+            const chord = state.filteredDeck[state.currentIndex];
+            if (state.masteredIds.has(chord.id)) {
+                state.masteredIds.delete(chord.id);
+            } else {
+                state.masteredIds.add(chord.id);
+            }
+            saveMastered();
+
+            if (state.studyFilter !== 'ALL') {
+                applyFilters(chord.id);
+            } else {
+                renderCard();
+            }
+        }
+
+        /**
+         * 7. IMMEDIATE BOOTSTRAP & EVENT WIRING
+         */
+        let isInitialized = false;
+
+        function initApp() {
+            if (isInitialized) return;
+            isInitialized = true;
+
+            populateDropdowns();
+            renderCategoryPills();
+            renderCard();
+
+            // Respect system dark mode preference initially
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+
+            document.getElementById('theme-toggle').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+
+            // Auto-Strum toggle
+            const autoStrumBtn = document.getElementById('autostrum-toggle');
+            const autoStrumDot = document.getElementById('autostrum-dot');
+            autoStrumBtn.addEventListener('click', () => {
+                state.autoStrum = !state.autoStrum;
+                if (state.autoStrum) {
+                    autoStrumDot.classList.remove('bg-stone-400');
+                    autoStrumDot.classList.add('bg-orange-600');
+                } else {
+                    autoStrumDot.classList.remove('bg-orange-600');
+                    autoStrumDot.classList.add('bg-stone-400');
+                }
+            });
+
+            // Two-step inline Reset Progress confirmation
+            const resetProgressBtn = document.getElementById('reset-progress-btn');
+            let resetArmed = false;
+            let resetTimer = null;
+            resetProgressBtn.addEventListener('click', () => {
+                if (!resetArmed) {
+                    resetArmed = true;
+                    resetProgressBtn.textContent = 'Confirm?';
+                    resetProgressBtn.classList.add('bg-rose-600', 'text-white', 'border-rose-600');
+                    resetTimer = setTimeout(() => {
+                        resetArmed = false;
+                        resetProgressBtn.textContent = 'Reset';
+                        resetProgressBtn.classList.remove('bg-rose-600', 'text-white', 'border-rose-600');
+                    }, 3000);
+                } else {
+                    clearTimeout(resetTimer);
+                    resetArmed = false;
+                    resetProgressBtn.textContent = 'Reset';
+                    resetProgressBtn.classList.remove('bg-rose-600', 'text-white', 'border-rose-600');
+                    state.masteredIds.clear();
+                    saveMastered();
+                    applyFilters();
+                }
+            });
+
+            // Dropdown listeners
+            document.getElementById('keySelect').addEventListener('change', (e) => {
+                state.selectedKey = e.target.value;
+                if (state.selectedKey !== 'ALL' && state.selectedRoot !== 'ALL') {
+                    state.selectedRoot = 'ALL';
+                    document.getElementById('rootSelect').value = 'ALL';
+                }
+                applyFilters();
+            });
+
+            document.getElementById('rootSelect').addEventListener('change', (e) => {
+                state.selectedRoot = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('studySelect').addEventListener('change', (e) => {
+                state.studyFilter = e.target.value;
+                applyFilters();
+            });
+
+            document.getElementById('reset-filters-btn').addEventListener('click', () => {
+                state.selectedKey = 'ALL';
+                state.selectedCategory = 'ALL';
+                state.selectedRoot = 'ALL';
+                state.studyFilter = 'ALL';
+                document.getElementById('keySelect').value = 'ALL';
+                document.getElementById('rootSelect').value = 'ALL';
+                document.getElementById('studySelect').value = 'ALL';
+                renderCategoryPills();
+                applyFilters();
+            });
+
+            // Shuffle & Card controls
+            document.getElementById('shuffle-btn').addEventListener('click', shuffleDeck);
+            document.getElementById('card-wrapper').addEventListener('click', toggleFlip);
+            document.getElementById('prev-btn').addEventListener('click', goPrev);
+            document.getElementById('next-btn').addEventListener('click', goNext);
+            document.getElementById('flip-btn').addEventListener('click', toggleFlip);
+
+            document.querySelectorAll('.strum-chord-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (state.filteredDeck.length > 0) {
+                        guitarSynth.strumChord(state.filteredDeck[state.currentIndex].voicing.frets);
+                    }
+                });
+            });
+
+            document.getElementById('arpeggiate-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (state.filteredDeck.length > 0) {
+                    guitarSynth.pickArpeggio(state.filteredDeck[state.currentIndex].voicing.frets);
+                }
+            });
+
+            document.querySelectorAll('.mastery-toggle-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleCurrentMastery();
+                });
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    toggleFlip();
+                } else if (e.code === 'ArrowRight') {
+                    e.preventDefault();
+                    goNext();
+                } else if (e.code === 'ArrowLeft') {
+                    e.preventDefault();
+                    goPrev();
+                } else if (e.key === 's' || e.key === 'S') {
+                    if (state.filteredDeck.length > 0) {
+                        guitarSynth.strumChord(state.filteredDeck[state.currentIndex].voicing.frets);
+                    }
+                } else if (e.key === 'a' || e.key === 'A') {
+                    if (state.filteredDeck.length > 0) {
+                        guitarSynth.pickArpeggio(state.filteredDeck[state.currentIndex].voicing.frets);
+                    }
+                } else if (e.key === 'm' || e.key === 'M') {
+                    toggleCurrentMastery();
+                }
+            });
+
+            // Touch swipe navigation on flashcard
+            let touchStartX = 0;
+            let touchEndX = 0;
+            const cardEl = document.getElementById('card-wrapper');
+
+            cardEl.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            cardEl.addEventListener('touchend', (e) => {
+                touchEndX = e.changedTouches[0].screenX;
+                const diff = touchEndX - touchStartX;
+                if (Math.abs(diff) > 55) {
+                    if (diff < 0) goNext();
+                    else goPrev();
+                }
+            }, { passive: true });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
